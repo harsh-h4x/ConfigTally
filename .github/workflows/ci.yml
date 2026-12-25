@@ -17,7 +17,14 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
           cache: false
-      - run: go test ./...
+      - run: go mod verify
+      - run: go test -cover ./...
+      - run: go test -race ./...
+        if: runner.os == 'Linux'
+      - run: gofmt -w .
+        if: runner.os == 'Linux'
+      - run: git diff --exit-code
+        if: runner.os == 'Linux'
       - run: go vet ./...
       - run: go build ./cmd/configtally
     timeout-minutes: 10

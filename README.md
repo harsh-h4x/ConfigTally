@@ -13,7 +13,7 @@
 ## Quick start
 
 ```sh
-go install github.com/harsh-h4x/ConfigTally/cmd/configtally@v0.2.0
+go install github.com/harsh-h4x/ConfigTally/cmd/configtally@v0.3.0
 configtally -allow /application/workers -ignore /metadata examples/before.json examples/after.json
 ```
 
@@ -26,13 +26,25 @@ added    "/features/1" (missing -> string) [unallowed]
 Added: 1  Removed: 0  Modified: 2  Allowed: 1  Unallowed: 2
 ```
 
-Compare arbitrary JSON snapshots that you are authorized to review. Place flags before filenames. Use `-format json` for downstream CI; this produces changes and counts. No raw values appear in reports. Object keys and paths themselves may be sensitive, so review output before sharing. For CI logs that must not include paths, use the new counts-only format:
+Compare arbitrary JSON snapshots that you are authorized to review. Place flags before filenames. Use `-format json` for downstream CI; this produces changes and counts. No raw values appear in reports. Object keys and paths themselves may be sensitive, so review output before sharing. For CI logs that must not include paths, use the counts-only format:
 
 ```sh
 configtally -format summary -allow /application/workers -ignore /metadata examples/before.json examples/after.json
 ```
 
-Summary mode does not change policy evaluation or exit codes. It prints only the total added, removed, modified, allowed, and unallowed counts.
+Summary mode does not change policy evaluation or exit codes. It prints only the total added, removed, modified, allowed, and unallowed counts. Use `-format json-summary` for the same path-free totals as a JSON object suitable for CI report collection.
+
+## Versioned policy files
+
+Reuse a local JSON rule file across runs, without typing each rule again. The sample [policy](examples/policy.json) contains expected worker changes and ignores only synthetic metadata.
+
+```sh
+configtally -policy examples/policy.json -format json-summary examples/before.json examples/after.json
+```
+
+![Actual terminal-output demo with synthetic fixtures](assets/demo.gif)
+
+The demo shows a real CLI execution; exit 1 intentionally indicates remaining unexpected changes. Policy files require numeric version 1, reject unknown and duplicate fields, and accept only arrays of JSON Pointer strings for `allow` and `ignore`. Optional CLI allow/ignore flags are combined with file rules. Review policies independently because ignored subtrees are omitted. [Full policy and migration guide](docs/POLICY.md).
 
 ### Exit codes
 
@@ -40,7 +52,7 @@ Summary mode does not change policy evaluation or exit codes. It prints only the
 | --- | --- |
 | 0 | No unexpected changes (allowed changes may be present). |
 | 1 | At least one unallowed change. |
-| 2 | Invalid arguments, unreadable/non-regular input, invalid or excessive JSON, invalid rule, or report write error. |
+| 2 | Invalid arguments, unreadable/non-regular input, invalid or excessive JSON, invalid rule, invalid policy, or report write error. |
 
 ### Rules
 
@@ -66,11 +78,14 @@ func main() {
     if err != nil { panic(err) }
     fmt.Println(report.Modified, report.Unallowed) // 1 0
     fmt.Println(report.Summary()) // counts only
+    fmt.Println(report.Counts().Unallowed, report.HasUnexpectedChanges()) // 0 false
 }
 ```
 
-Install with `go get github.com/harsh-h4x/ConfigTally@v0.2.0`.
+Install with `go get github.com/harsh-h4x/ConfigTally@v0.3.0`.
 Requires Go 1.22+ and has no external module dependencies.
+
+For `ReadPolicy`, `MergeOptions`, and the typed counts API, see the [library cookbook](docs/LIBRARY.md).
 
 ## Build and verify
 
@@ -81,7 +96,7 @@ go build ./cmd/configtally
 go run ./cmd/configtally -version
 ```
 
-The decoder rejects malformed input, duplicate object keys, trailing JSON, invalid UTF-8, inputs over 8 MiB, nesting over 128 levels, over 200,000 value nodes and extremely large exponent magnitudes. The CLI accepts regular local files, not FIFOs, devices or symlinks. It is designed for trusted local filesystem contexts and not as a sandbox against concurrent file replacement. No network access is used during comparison. This is a semantic drift helper, not a schema validator or security scanner. It does not certify that a configuration is safe or valid for any specific application.
+The decoder rejects malformed input, duplicate object keys, trailing JSON, invalid UTF-8, inputs over 8 MiB, nesting over 128 levels, over 200,000 value nodes extremely large exponent magnitudes, JSON Pointer paths over 4,096 bytes and aggregate path metadata over 16 MiB per snapshot. Rules are capped at 256 total and 64 KiB of pointer bytes; policy documents are capped at 128 KiB. The CLI accepts regular local files, not FIFOs, devices or symlinks. It is designed for trusted local filesystem contexts and not as a sandbox against concurrent file replacement. No network access is used during comparison. This is a semantic drift helper, not a schema validator or security scanner. It does not certify that a configuration is safe or valid for any specific application.
 
 ## Contributing
 
@@ -89,4 +104,4 @@ Focused fixes, documentation, test coverage, and examples using synthetic config
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for submission and disclosure guidance.
 
-MIT licensed. Version 0.2.0 is an early release; no enterprise certification is claimed.
+MIT licensed. Version 0.3.0 is an early release; no enterprise certification is claimed.

@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Version and environment
-      placeholder: "ConfigTally 0.2.0 / Go 1.27 / Linux"
+      placeholder: "ConfigTally 0.3.0 / Go 1.27 / Linux"
     validations:
       required: true
   - type: textarea

@@ -16,9 +16,13 @@ import (
 
 const (
 	// MaxBytes is the maximum size of each JSON snapshot.
-	MaxBytes = 8 << 20
-	maxDepth = 128
-	maxNodes = 200000
+	MaxBytes          = 8 << 20
+	maxDepth          = 128
+	maxNodes          = 200000
+	maxPointerBytes   = 4096
+	maxTotalPathBytes = 16 << 20
+	maxRules          = 256
+	maxRuleBytes      = 64 << 10
 )
 
 // Options contains RFC 6901 JSON Pointers. Each rule matches its path and descendants.
@@ -53,6 +57,23 @@ func (r Report) Summary() string {
 	return fmt.Sprintf("Added: %d  Removed: %d  Modified: %d  Allowed: %d  Unallowed: %d", r.Added, r.Removed, r.Modified, r.Allowed, r.Unallowed)
 }
 
+// Counts is a path-free, machine-readable summary of a comparison.
+type Counts struct {
+	Added     int `json:"added"`
+	Removed   int `json:"removed"`
+	Modified  int `json:"modified"`
+	Allowed   int `json:"allowed"`
+	Unallowed int `json:"unallowed"`
+}
+
+// Counts returns change totals without including any paths or values.
+func (r Report) Counts() Counts {
+	return Counts{r.Added, r.Removed, r.Modified, r.Allowed, r.Unallowed}
+}
+
+// HasUnexpectedChanges is true when the comparison contains unallowed drift.
+func (r Report) HasUnexpectedChanges() bool { return r.Unallowed > 0 }
+
 // Compare reads and compares exactly one JSON value from each reader.
 // The reader is bounded; duplicate object keys, invalid UTF-8 and excess depth
 // are rejected. The caller owns reader lifetimes.
@@ -61,10 +82,8 @@ func Compare(before, after io.Reader, opts Options) (Report, error) {
 	if before == nil || after == nil {
 		return r, errors.New("snapshot reader is nil")
 	}
-	for _, rule := range append(append([]string{}, opts.Ignore...), opts.Allow...) {
-		if !validPointer(rule) {
-			return r, errors.New("invalid JSON Pointer rule")
-		}
+	if err := opts.Validate(); err != nil {
+		return r, err
 	}
 	a, err := decode(before)
 	if err != nil {
@@ -92,8 +111,8 @@ func decode(r io.Reader) (any, error) {
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
-	nodes := 0
-	v, err := tokenValue(d, 0, &nodes)
+	nodes, pathBytes := 0, 0
+	v, err := tokenValue(d, 0, 0, &nodes, &pathBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -103,8 +122,12 @@ func decode(r io.Reader) (any, error) {
 	return v, nil
 }
 
-func tokenValue(d *json.Decoder, depth int, nodes *int) (any, error) {
-	*nodes++
+func tokenValue(d *json.Decoder, depth, pathLen int, nodes, pathBytes *int) (any, error) {
+	(*nodes)++
+	*pathBytes += pathLen
+	if pathLen > maxPointerBytes || *pathBytes > maxTotalPathBytes {
+		return nil, errors.New("snapshot JSON Pointer path budget exceeded")
+	}
 	if depth > maxDepth || *nodes > maxNodes {
 		return nil, errors.New("snapshot structural limit exceeded")
 	}
@@ -127,7 +150,8 @@ func tokenValue(d *json.Decoder, depth int, nodes *int) (any, error) {
 			if _, exists := obj[key]; exists {
 				return nil, errors.New("duplicate JSON object key")
 			}
-			v, err := tokenValue(d, depth+1, nodes)
+			encodedLen := len(key) + strings.Count(key, "~") + strings.Count(key, "/")
+			v, err := tokenValue(d, depth+1, pathLen+1+encodedLen, nodes, pathBytes)
 			if err != nil {
 				return nil, err
 			}
@@ -140,7 +164,7 @@ func tokenValue(d *json.Decoder, depth int, nodes *int) (any, error) {
 	case json.Delim('['):
 		arr := make([]any, 0)
 		for d.More() {
-			v, err := tokenValue(d, depth+1, nodes)
+			v, err := tokenValue(d, depth+1, pathLen+1+len(strconv.Itoa(len(arr))), nodes, pathBytes)
 			if err != nil {
 				return nil, err
 			}
@@ -223,7 +247,7 @@ func pointer(parent, key string) string {
 }
 func matches(path string, rules []string) bool {
 	for _, rule := range rules {
-		if path == rule || rule == "" || strings.HasPrefix(path, rule+"/") {
+		if path == rule || rule == "" || (len(path) > len(rule) && path[len(rule)] == '/' && strings.HasPrefix(path, rule)) {
 			return true
 		}
 	}

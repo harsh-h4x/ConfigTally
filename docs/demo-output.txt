@@ -1,0 +1,10 @@
+$ ./configtally -policy examples/policy.json -format json-summary \
+    examples/before.json examples/after.json
+{
+  "added": 1,
+  "removed": 0,
+  "modified": 2,
+  "allowed": 1,
+  "unallowed": 2
+}
+exit status: 1 (unexpected changes)

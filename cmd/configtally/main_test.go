@@ -66,3 +66,40 @@ func TestSummaryFormat(t *testing.T) {
 		t.Fatal("path leaked")
 	}
 }
+
+func TestPolicyJSONSummary(t *testing.T) {
+	d := t.TempDir()
+	a, b, p := filepath.Join(d, "before.json"), filepath.Join(d, "after.json"), filepath.Join(d, "policy.json")
+	for pathname, value := range map[string]string{
+		a: `{"privateKeyName":1,"ignored":1,"allowed":true}`,
+		b: `{"privateKeyName":2,"ignored":2,"allowed":false}`,
+		p: `{"version":1,"allow":["/allowed"],"ignore":["/ignored"]}`,
+	} {
+		if err := os.WriteFile(pathname, []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	code := run([]string{"-format", "json-summary", "-policy", p, a, b}, &out, &errOut)
+	if code != 1 {
+		t.Fatalf("exit=%d out=%s err=%s", code, &out, &errOut)
+	}
+	if strings.Contains(out.String(), "privateKeyName") || strings.Contains(out.String(), "changes") || !strings.Contains(out.String(), `"unallowed": 1`) {
+		t.Fatalf("unexpected summary %s", &out)
+	}
+	out.Reset()
+	if code := run([]string{"-format", "json-summary", "-policy", p, "-allow", "/privateKeyName", a, b}, &out, &errOut); code != 0 {
+		t.Fatalf("merged flags exit=%d", code)
+	}
+	if err := os.WriteFile(p, []byte(`{"version":1,"private":"PRIVATE_VALUE"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := run([]string{"-format", "json-summary", "-policy", p, a, b}, &out, &errOut); code != 2 {
+		t.Fatalf("invalid policy exit %d", code)
+	}
+	if strings.Contains(errOut.String(), "PRIVATE_VALUE") || out.Len() != 0 {
+		t.Fatal("policy error leaked content")
+	}
+}

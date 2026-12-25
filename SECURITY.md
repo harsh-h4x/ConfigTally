@@ -1,10 +1,10 @@
 # Security
 
-ConfigTally processes only supplied JSON readers/files. It does not access services or discover configurations itself. Paths and counts may still be sensitive; use `-format summary` for count-only reports.
+ConfigTally processes only supplied JSON readers/files. It does not access services or discover configurations itself. Paths and counts may still be sensitive; use `-format summary` or `-format json-summary` for count-only reports. Policies are user-supplied decision inputs, not automatically trusted; review them before relying on a successful comparison.
 
 ## Supported versions
 
-The current 0.2.x series is the supported early-release line. This project provides no security certification or guaranteed response SLA.
+The current 0.3.x series is the supported early-release line. This project provides no security certification or guaranteed response SLA.
 
 ## Reporting a vulnerability
 

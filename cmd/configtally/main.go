@@ -11,7 +11,7 @@ import (
 	"github.com/harsh-h4x/ConfigTally"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 type pointers []string
 
@@ -40,8 +40,9 @@ func openSnapshot(path string) (*os.File, error) {
 func run(args []string, out, errOut io.Writer) int {
 	fs := flag.NewFlagSet("configtally", flag.ContinueOnError)
 	fs.SetOutput(errOut)
-	format := fs.String("format", "text", "text, json, or summary (counts only)")
+	format := fs.String("format", "text", "text, json, summary, or json-summary (counts only)")
 	showVersion := fs.Bool("version", false, "print version")
+	policyPath := fs.String("policy", "", "local version-1 JSON rule file")
 	var ignore, allow pointers
 	fs.Var(&ignore, "ignore", "JSON Pointer subtree to omit (repeatable)")
 	fs.Var(&allow, "allow", "JSON Pointer subtree for expected changes (repeatable)")
@@ -56,11 +57,37 @@ func run(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	if *showVersion {
-		fmt.Fprintln(out, version)
+		if _, err := fmt.Fprintln(out, version); err != nil {
+			fmt.Fprintln(errOut, "error: version write failed")
+			return 2
+		}
 		return 0
 	}
-	if fs.NArg() != 2 || (*format != "text" && *format != "json" && *format != "summary") {
+	if fs.NArg() != 2 || (*format != "text" && *format != "json" && *format != "summary" && *format != "json-summary") {
 		fs.Usage()
+		return 2
+	}
+	opts := configtally.Options{Ignore: ignore, Allow: allow}
+	if *policyPath != "" {
+		file, err := openSnapshot(*policyPath)
+		if err != nil {
+			fmt.Fprintln(errOut, "error: policy: unreadable or non-regular file")
+			return 2
+		}
+		policy, err := configtally.ReadPolicy(file)
+		file.Close()
+		if err != nil {
+			fmt.Fprintln(errOut, "error:", err)
+			return 2
+		}
+		opts, err = configtally.MergeOptions(policy, opts)
+		if err != nil {
+			fmt.Fprintln(errOut, "error:", err)
+			return 2
+		}
+	}
+	if err := opts.Validate(); err != nil {
+		fmt.Fprintln(errOut, "error:", err)
 		return 2
 	}
 	a, e := openSnapshot(fs.Arg(0))
@@ -75,15 +102,19 @@ func run(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	defer b.Close()
-	r, e := configtally.Compare(a, b, configtally.Options{Ignore: ignore, Allow: allow})
+	r, e := configtally.Compare(a, b, opts)
 	if e != nil {
 		fmt.Fprintln(errOut, "error:", e)
 		return 2
 	}
-	if *format == "json" {
+	if *format == "json" || *format == "json-summary" {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
-		if e = enc.Encode(r); e != nil {
+		var payload any = r
+		if *format == "json-summary" {
+			payload = r.Counts()
+		}
+		if e = enc.Encode(payload); e != nil {
 			fmt.Fprintln(errOut, "error: report write failed")
 			return 2
 		}
@@ -106,7 +137,7 @@ func run(args []string, out, errOut io.Writer) int {
 			return 2
 		}
 	}
-	if r.Unallowed > 0 {
+	if r.HasUnexpectedChanges() {
 		return 1
 	}
 	return 0
