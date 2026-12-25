@@ -47,6 +47,12 @@ type Report struct {
 	Unallowed int      `json:"unallowed"`
 }
 
+// Summary returns just the count line, without paths or values. Use it for
+// CI output where configuration key names should not be exposed.
+func (r Report) Summary() string {
+	return fmt.Sprintf("Added: %d  Removed: %d  Modified: %d  Allowed: %d  Unallowed: %d", r.Added, r.Removed, r.Modified, r.Allowed, r.Unallowed)
+}
+
 // Compare reads and compares exactly one JSON value from each reader.
 // The reader is bounded; duplicate object keys, invalid UTF-8 and excess depth
 // are rejected. The caller owns reader lifetimes.

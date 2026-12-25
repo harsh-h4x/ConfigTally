@@ -11,7 +11,7 @@ import (
 	"github.com/harsh-h4x/ConfigTally"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 type pointers []string
 
@@ -40,7 +40,7 @@ func openSnapshot(path string) (*os.File, error) {
 func run(args []string, out, errOut io.Writer) int {
 	fs := flag.NewFlagSet("configtally", flag.ContinueOnError)
 	fs.SetOutput(errOut)
-	format := fs.String("format", "text", "text or json")
+	format := fs.String("format", "text", "text, json, or summary (counts only)")
 	showVersion := fs.Bool("version", false, "print version")
 	var ignore, allow pointers
 	fs.Var(&ignore, "ignore", "JSON Pointer subtree to omit (repeatable)")
@@ -59,7 +59,7 @@ func run(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(out, version)
 		return 0
 	}
-	if fs.NArg() != 2 || (*format != "text" && *format != "json") {
+	if fs.NArg() != 2 || (*format != "text" && *format != "json" && *format != "summary") {
 		fs.Usage()
 		return 2
 	}
@@ -88,18 +88,20 @@ func run(args []string, out, errOut io.Writer) int {
 			return 2
 		}
 	} else {
-		for _, c := range r.Changes {
-			status := "unallowed"
-			if c.Allowed {
-				status = "allowed"
-			}
-			// Quoted pointers keep control characters out of terminal output.
-			if _, e = fmt.Fprintf(out, "%-8s %q (%s -> %s) [%s]\n", c.Operation, c.Path, c.Before, c.After, status); e != nil {
-				fmt.Fprintln(errOut, "error: report write failed")
-				return 2
+		if *format == "text" {
+			for _, c := range r.Changes {
+				status := "unallowed"
+				if c.Allowed {
+					status = "allowed"
+				}
+				// Quoted pointers keep control characters out of terminal output.
+				if _, e = fmt.Fprintf(out, "%-8s %q (%s -> %s) [%s]\n", c.Operation, c.Path, c.Before, c.After, status); e != nil {
+					fmt.Fprintln(errOut, "error: report write failed")
+					return 2
+				}
 			}
 		}
-		if _, e = fmt.Fprintf(out, "Added: %d  Removed: %d  Modified: %d  Allowed: %d  Unallowed: %d\n", r.Added, r.Removed, r.Modified, r.Allowed, r.Unallowed); e != nil {
+		if _, e = fmt.Fprintln(out, r.Summary()); e != nil {
 			fmt.Fprintln(errOut, "error: report write failed")
 			return 2
 		}

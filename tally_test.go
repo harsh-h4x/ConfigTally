@@ -93,3 +93,11 @@ func FuzzCompare(f *testing.F) {
 		}
 	})
 }
+
+func TestSummary(t *testing.T) {
+	r := cmp(t, `{"privateKeyName":1}`, `{"privateKeyName":2,"newKey":0}`, Options{Allow: []string{"/newKey"}})
+	want := "Added: 1  Removed: 0  Modified: 1  Allowed: 1  Unallowed: 1"
+	if got := r.Summary(); got != want {
+		t.Fatalf("summary=%q want=%q", got, want)
+	}
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 228" role="img" aria-labelledby="title desc">
+<title id="title">ConfigTally</title><desc id="desc">Two configuration columns compared into a check-mark. Review differences, not values.</desc>
+<defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#10263b"/><stop offset="1" stop-color="#0a111e"/></linearGradient></defs>
+<rect width="920" height="228" rx="24" fill="url(#bg)"/>
+<g stroke="#2d9f9d" stroke-width="2" opacity=".32"><path d="M0 38h920M0 190h920M330 0v228M890 0v228"/></g>
+<g transform="translate(39 31)"><rect width="250" height="166" rx="20" fill="#12283a" stroke="#5ce1d2" stroke-width="2"/>
+<g stroke="#92aeca" stroke-width="8" stroke-linecap="round"><path d="M28 40h51m-51 27h36m-36 27h51m-51 27h28"/><path d="M174 40h47m-47 27h28m-28 27h47m-47 27h34"/></g>
+<path d="M101 40h46M101 67h46M101 94h46M101 121h46" stroke="#5ce1d2" stroke-width="3" stroke-dasharray="4 7"/>
+<circle cx="126" cy="85" r="29" fill="#10263b" stroke="#5ce1d2" stroke-width="5"/>
+<path d="m111 85 11 12 21-24" fill="none" stroke="#5ce1d2" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="340" y="99" font-size="63" font-weight="700" fill="#ecf7f9" font-family="system-ui, sans-serif">ConfigTally</text>
+<text x="344" y="145" font-size="25" fill="#5ce1d2" font-family="system-ui, sans-serif">Review differences, not values.</text>
+<text x="346" y="178" font-size="17" fill="#a7bacd" font-family="ui-monospace, monospace">OFFLINE  /  GO LIBRARY  /  CLI</text>
+</svg>

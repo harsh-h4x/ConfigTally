@@ -41,3 +41,28 @@ func TestCLI(t *testing.T) {
 		t.Fatal(c)
 	}
 }
+
+func TestSummaryFormat(t *testing.T) {
+	dir := t.TempDir()
+	before, after := filepath.Join(dir, "before.json"), filepath.Join(dir, "after.json")
+	if err := os.WriteFile(before, []byte(`{"privateKeyName":1}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(after, []byte(`{"privateKeyName":2}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := run([]string{"-format", "summary", before, after}, &out, &errOut); code != 1 {
+		t.Fatalf("unexpected exit %d", code)
+	}
+	if out.String() != "Added: 0  Removed: 0  Modified: 1  Allowed: 0  Unallowed: 1\n" {
+		t.Fatalf("unexpected output %q", out.String())
+	}
+	out.Reset()
+	if code := run([]string{"-format", "summary", "-allow", "/privateKeyName", before, after}, &out, &errOut); code != 0 {
+		t.Fatalf("allowed changes: %d", code)
+	}
+	if strings.Contains(out.String(), "privateKeyName") {
+		t.Fatal("path leaked")
+	}
+}

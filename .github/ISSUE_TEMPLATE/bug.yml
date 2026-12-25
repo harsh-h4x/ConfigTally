@@ -1,0 +1,34 @@
+name: Bug report
+description: Report an incorrect ConfigTally result with synthetic inputs.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Never attach production snapshots, credentials, private names or sensitive paths.
+  - type: input
+    id: version
+    attributes:
+      label: Version and environment
+      placeholder: "ConfigTally 0.2.0 / Go 1.27 / Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal synthetic JSON pair and command
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Expected vs actual output and exit code
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I used only synthetic data and checked for sensitive information.
+          required: true
