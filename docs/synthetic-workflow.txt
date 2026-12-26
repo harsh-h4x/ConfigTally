@@ -1,0 +1,20 @@
+$ ../bin/configtally -version
+0.3.0
+[exit 0]
+
+$ ../bin/configtally -policy examples/policy.json examples/before.json examples/after.json
+modified "/application/debug" (boolean -> boolean) [unallowed]
+modified "/application/workers" (number -> number) [allowed]
+added    "/features/1" (missing -> string) [unallowed]
+Added: 1  Removed: 0  Modified: 2  Allowed: 1  Unallowed: 2
+[exit 1]
+
+$ ../bin/configtally -policy examples/policy.json -format json-summary examples/before.json examples/after.json
+{
+  "added": 1,
+  "removed": 0,
+  "modified": 2,
+  "allowed": 1,
+  "unallowed": 2
+}
+[exit 1]
