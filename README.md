@@ -58,6 +58,40 @@ The demo shows a real CLI execution; exit 1 intentionally indicates remaining un
 
 Repeat `-allow PATH` for expected changes that must remain visible and `-ignore PATH` for irrelevant subtrees. Both use RFC 6901 JSON Pointer, not globs. A parent path matches itself and descendants, never similarly named siblings; ignore takes precedence. Escape slash as `~1` and tilde as `~0`; an empty pointer names the root. A wholly added or removed subtree is one change at the subtree's root, and a narrower allow rule cannot allow that parent change. Arrays compare by index, not by object ID: inserting an element can shift later changes. Object key order is immaterial; numerically equivalent decimal representations compare equal without using floating-point arithmetic.
 
+
+## Worked JSON Pointer rule example
+
+Allow rules are exact JSON Pointer paths, so allowing `/application` would not allow `/application/workers`. Ignore rules name an irrelevant subtree, so ignoring `/metadata` also ignores `/metadata/version`.
+
+Suppose `before.json` is:
+
+```json
+{"application":{"workers":2,"debug":false},"metadata":{"version":1}}
+```
+
+and `after.json` is:
+
+```json
+{"application":{"workers":4,"debug":true},"metadata":{"version":2},"features":["search"]}
+```
+
+Run:
+
+```sh
+configtally -allow /application/workers -ignore /metadata before.json after.json
+```
+
+Expected output:
+
+```text
+modified "/application/debug" (boolean -> boolean) [unallowed]
+modified "/application/workers" (number -> number) [allowed]
+added "/features" (missing -> array) [unallowed]
+Added: 1  Removed: 0  Modified: 2  Allowed: 1  Unallowed: 2
+```
+
+The `/metadata/version` change is ignored, so it is not listed. The command exits with code 1 because two changes are unallowed. It would exit with code 0 only if every reported change were allowed or ignored. No raw values appear in the report, only paths and value types.
+
 ### Go library
 
 ```go
