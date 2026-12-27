@@ -8,7 +8,7 @@
 
 [Download releases](https://github.com/harsh-h4x/ConfigTally/releases/latest) · [Go module documentation](https://pkg.go.dev/github.com/harsh-h4x/ConfigTally) · [Discuss](https://github.com/harsh-h4x/ConfigTally/discussions)
 
-**Make configuration changes reviewable before deployment.** ConfigTally is a standalone Go library and CLI for comparing two locally supplied JSON snapshots. It emits deterministic change paths and value types, with explicit allow/ignore rules and CI-friendly exit codes. It does not connect to any service, read environment variables, scan systems, assess targets, or write to your input files.
+A Go library and command-line tool for comparing two supplied JSON configuration snapshots. Reports change paths and value types with allow/ignore rules and CI exit codes. Runs locally without contacting services, scanning systems, reading environment variables or modifying inputs.
 
 ## Quick start
 
