@@ -27,4 +27,20 @@ jobs:
         if: runner.os == 'Linux'
       - run: go vet ./...
       - run: go build ./cmd/configtally
+      - name: Installed command check
+        shell: bash
+        run: |
+          ROOT="$PWD"
+          mkdir -p "$RUNNER_TEMP/configtally-bin" "$RUNNER_TEMP/configtally-consumer"
+          GOBIN="$(go env GOBIN)"
+          unset GOBIN
+          GOBIN="$RUNNER_TEMP/configtally-bin" go install ./cmd/configtally
+          cd "$RUNNER_TEMP/configtally-consumer"
+          set +e
+          "$RUNNER_TEMP/configtally-bin/configtally" -format summary -allow /application/workers -ignore /metadata "$ROOT/examples/before.json" "$ROOT/examples/after.json" > report.txt
+          result=$?
+          set -e
+          cat report.txt
+          test "$result" = 1
+          grep -F 'Added: 1  Removed: 0  Modified: 2  Allowed: 1  Unallowed: 2' report.txt
     timeout-minutes: 10
