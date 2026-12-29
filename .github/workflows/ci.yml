@@ -41,4 +41,26 @@ jobs:
           cat report.txt
           test "$result" = 1
           grep -F 'Added: 1  Removed: 0  Modified: 2  Allowed: 1  Unallowed: 2' report.txt
+      - name: External Go library consumer
+        shell: bash
+        run: |
+          ROOT="$PWD"
+          mkdir -p "$RUNNER_TEMP/configtally-library-consumer"
+          cd "$RUNNER_TEMP/configtally-library-consumer"
+          go mod init example.test/config-review
+          go mod edit -require=github.com/harsh-h4x/ConfigTally@v0.3.0
+          go mod edit "-replace=github.com/harsh-h4x/ConfigTally=$ROOT"
+          cat > main.go <<'EOF'
+          package main
+          import (
+              "strings"
+              configtally "github.com/harsh-h4x/ConfigTally"
+          )
+          func main() {
+              report, err := configtally.Compare(strings.NewReader(`{"workers":4,"debug":false}`), strings.NewReader(`{"workers":6,"debug":true}`), configtally.Options{Allow: []string{"/workers"}})
+              if err != nil { panic(err) }
+              if report.Modified != 2 || report.Unallowed != 1 || !report.HasUnexpectedChanges() { panic("unexpected consumer report") }
+          }
+          EOF
+          go run .
     timeout-minutes: 10
