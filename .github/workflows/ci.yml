@@ -32,12 +32,10 @@ jobs:
         run: |
           ROOT="$PWD"
           mkdir -p "$RUNNER_TEMP/configtally-bin" "$RUNNER_TEMP/configtally-consumer"
-          GOBIN="$(go env GOBIN)"
-          unset GOBIN
           GOBIN="$RUNNER_TEMP/configtally-bin" go install ./cmd/configtally
           cd "$RUNNER_TEMP/configtally-consumer"
           set +e
-          "$RUNNER_TEMP/configtally-bin/configtally" -format summary -allow /application/workers -ignore /metadata "$ROOT/examples/before.json" "$ROOT/examples/after.json" > report.txt
+          "$RUNNER_TEMP/configtally-bin/configtally" -format summary -policy "$ROOT/examples/policy.json" "$ROOT/examples/before.json" "$ROOT/examples/after.json" > report.txt
           result=$?
           set -e
           cat report.txt
