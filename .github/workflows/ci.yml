@@ -45,6 +45,7 @@ jobs:
         shell: bash
         run: |
           ROOT="$PWD"
+          if [ "$RUNNER_OS" = Windows ]; then ROOT="$(pwd -W)"; fi
           mkdir -p "$RUNNER_TEMP/configtally-library-consumer"
           cd "$RUNNER_TEMP/configtally-library-consumer"
           go mod init example.test/config-review
