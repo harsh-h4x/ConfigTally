@@ -60,6 +60,40 @@ The demo shows a real CLI execution; exit 1 intentionally indicates remaining un
 | 1 | At least one unallowed change. |
 | 2 | Invalid arguments, unreadable/non-regular input, invalid or excessive JSON, invalid rule, invalid policy, or report write error. |
 
+### Use ConfigTally as a CI gate
+
+In a build that already produces two authorized JSON configuration snapshots,
+install the pinned release and run the gate before deploying. Keep the policy
+in source control and review changes to its allow and ignore rules independently
+of the candidate configuration.
+
+```sh
+go install github.com/harsh-h4x/ConfigTally/cmd/configtally@v0.3.0 || exit $?
+
+# Run with a shell that supports POSIX exit status handling.
+# Capture the exit status even when the CI shell uses set -e.
+: > drift-summary.json || exit 2
+status=0
+configtally -policy examples/policy.json -format json-summary \
+  examples/before.json examples/after.json > drift-summary.json || status=$?
+
+case "$status" in
+  0) echo "Configuration drift check passed" ;;
+  1) echo "Unexpected changes: review the candidate" >&2; exit 1 ;;
+  2) echo "Comparison failed: check inputs or policy" >&2; exit 2 ;;
+  *) echo "Command did not complete normally (exit $status)" >&2; exit "$status" ;;
+esac
+```
+
+Ensure the Go binary directory (usually `$(go env GOPATH)/bin` unless
+`GOBIN` is configured) is on the CI runner's PATH. Replace the example
+paths with your own generated snapshot paths. The bundled example intentionally
+fails the gate with exit 1: one addition, two modifications, one allowed change,
+and two unexpected changes. A comparison error must never be interpreted as
+a passing check. Only upload the summary artifact after a completed comparison
+(exit 0 or 1); retain raw snapshots and detailed path reports in restricted
+storage. This gate checks configuration drift, not whether a deployment is secure.
+
 ### Rules
 
 Repeat `-allow PATH` for expected changes that must remain visible and `-ignore PATH` for irrelevant subtrees. Both use RFC 6901 JSON Pointer, not globs. A parent path matches itself and descendants, never similarly named siblings; ignore takes precedence. Escape slash as `~1` and tilde as `~0`; an empty pointer names the root. A wholly added or removed subtree is one change at the subtree's root, and a narrower allow rule cannot allow that parent change. Arrays compare by index, not by object ID: inserting an element can shift later changes. Object key order is immaterial; numerically equivalent decimal representations compare equal without using floating-point arithmetic.
@@ -102,7 +136,7 @@ go build ./cmd/configtally
 go run ./cmd/configtally -version
 ```
 
-The decoder rejects malformed input, duplicate object keys, trailing JSON, invalid UTF-8, inputs over 8 MiB, nesting over 128 levels, over 200,000 value nodes extremely large exponent magnitudes, JSON Pointer paths over 4,096 bytes and aggregate path metadata over 16 MiB per snapshot. Rules are capped at 256 total and 64 KiB of pointer bytes; policy documents are capped at 128 KiB. The CLI accepts regular local files, not FIFOs, devices or symlinks. It is designed for trusted local filesystem contexts and not as a sandbox against concurrent file replacement. No network access is used during comparison. This is a semantic drift helper, not a schema validator or security scanner. It does not certify that a configuration is safe or valid for any specific application.
+The decoder rejects malformed input, duplicate object keys, trailing JSON, invalid UTF-8, inputs over 8 MiB, nesting over 128 levels, over 200,000 value nodes, extremely large exponent magnitudes, JSON Pointer paths over 4,096 bytes and aggregate path metadata over 16 MiB per snapshot. Rules are capped at 256 total and 64 KiB of pointer bytes; policy documents are capped at 128 KiB. The CLI accepts regular local files, not FIFOs, devices or symlinks. It is designed for trusted local filesystem contexts and not as a sandbox against concurrent file replacement. No network access is used during comparison. This is a semantic drift helper, not a schema validator or security scanner. It does not certify that a configuration is safe or valid for any specific application.
 
 ## Contributing
 
