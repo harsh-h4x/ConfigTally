@@ -98,6 +98,34 @@ storage. This gate checks configuration drift, not whether a deployment is secur
 
 Repeat `-allow PATH` for expected changes that must remain visible and `-ignore PATH` for irrelevant subtrees. Both use RFC 6901 JSON Pointer, not globs. A parent path matches itself and descendants, never similarly named siblings; ignore takes precedence. Escape slash as `~1` and tilde as `~0`; an empty pointer names the root. A wholly added or removed subtree is one change at the subtree's root, and a narrower allow rule cannot allow that parent change. Arrays compare by index, not by object ID: inserting an element can shift later changes. Object key order is immaterial; numerically equivalent decimal representations compare equal without using floating-point arithmetic.
 
+
+## Safe CI usage
+
+For CI logs that must not include configuration paths or values, use `-format summary`. It prints counts only. The default `text` format and the `json` format still include paths, so review those outputs before sharing them.
+
+A copyable workflow step using the synthetic fixtures in this repository:
+
+```yaml
+- name: Check configuration drift
+  run: |
+    go install github.com/harsh-h4x/ConfigTally/cmd/configtally@v0.3.0
+    configtally -format summary -allow /application/workers -ignore /metadata examples/before.json examples/after.json
+```
+
+Count-only output for those fixtures:
+
+```text
+Added: 1  Removed: 0  Modified: 2  Allowed: 1  Unallowed: 2
+```
+
+Exit codes:
+
+- `0`: every reported change is allowed or ignored.
+- `1`: at least one change is unallowed, so the CI step fails.
+- `2`: an input or usage error, such as a missing file or invalid JSON.
+
+To allow an expected change, add an `-allow` rule for its JSON Pointer path, for example `-allow /application/workers`. A parent path matches itself and its descendants, so prefer the narrowest path that covers the expected change. Use `-ignore` only for a subtree that is irrelevant to the review, such as `/metadata`.
+
 ### Go library
 
 ```go
